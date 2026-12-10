@@ -1,7 +1,7 @@
 // AN Training Hub — core: connection, state, language, helpers, modals, router
 
-const SUPABASE_URL = 'https://pvyammnehxntgkanadnv.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_lqOsy8olCOWROoqafuPHBw_2rCAIAbU';
+const SUPABASE_URL = 'https://ukfhcbfgmllriyrnzhps.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Ye6E4jBBObcR_WK-On2_og_BW2PNzCU';
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || window.AN_DEMO === true;
 export let sb;
@@ -182,7 +182,7 @@ export function openModal({ title, body, foot = '', wide = false, onClose }) {
   m.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeModal());
   m._onClose = onClose;
   document.getElementById('modals').append(m); modalStack.push(m);
-  setTimeout(() => m.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea')?.focus(), 30);
+  setTimeout(() => { if (!m.contains(document.activeElement)) m.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea')?.focus(); }, 30);
   return m;
 }
 export function closeModal() { const m = modalStack.pop(); if (m) { m.remove(); m._onClose?.(); } }

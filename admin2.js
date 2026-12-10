@@ -9,7 +9,7 @@ const empty = (icon, text) => `<div class="empty"><div class="big">${icon}</div>
 const STAT = () => ({ published: ['green', L('Published', 'Publicado')], draft: ['amber', L('Draft', 'Rascunho')], archived: ['', L('Archived', 'Arquivado')] });
 const statusBadge = s => { const [t, x] = STAT()[s] || ['', s]; return `<span class="badge ${t}">${E(x)}</span>`; };
 const currentVersion = c => (c?.course_versions || []).find(v => v.version === c.current_version) || (c?.course_versions || []).slice().sort((a, b) => b.version - a.version)[0];
-const hasPt = list => list.some(x => x && 'title_pt' in x);
+const hasPt = () => true; // the database has Portuguese columns for all course content
 
 /* ---------------- courses ---------------- */
 routes.courses = {
@@ -121,6 +121,12 @@ async function loadLessons(cid) {
   if (!v) { B.lessons = []; return paintBuilder(); }
   const { data, error } = await sb.from('lessons').select('*,questions(*,answer_options(*))').eq('course_version_id', v.id).order('position');
   if (error) return toast(error.message, true);
+  const optIds = (data || []).flatMap(l => (l.questions || []).flatMap(q => (q.answer_options || []).map(o => o.id)));
+  if (optIds.length) {
+    const { data: keys } = await sb.from('answer_keys').select('option_id,is_correct').in('option_id', optIds);
+    const right = new Map((keys || []).map(k => [k.option_id, k.is_correct]));
+    (data || []).forEach(l => (l.questions || []).forEach(q => (q.answer_options || []).forEach(o => { if (right.has(o.id)) o.is_correct = right.get(o.id); })));
+  }
   B.lessons = data || []; B.at = Date.now(); paintBuilder();
 }
 const paintBuilder = () => { const el = document.getElementById('builder'); if (el) el.innerHTML = builderHtml(); };

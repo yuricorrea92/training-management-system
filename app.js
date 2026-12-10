@@ -66,6 +66,7 @@ function shellHtml() {
       ${nav}
       <div class="side-foot">
         <div class="me">${avatar(me)}<div><b>${E(me.full_name || S.p.full_name || '')}</b><small>${E(roleLabelSafe())}</small></div></div>
+        <button class="side-link" data-act="changePassword"><span class="ico">🔒</span>${L('Change password', 'Alterar senha')}</button>
         <button class="side-link" data-act="logout"><span class="ico">↪</span>${L('Sign out', 'Sair')}</button>
       </div>
     </aside>
@@ -127,6 +128,19 @@ window.addEventListener('hashchange', () => { if (S.p) renderView(); });
 
 actions.drawer = () => document.getElementById('shell').classList.toggle('drawer');
 actions.lang = d => { setLang(d.l); S.p ? renderShell() : renderAuth(); };
+actions.changePassword = () => {
+  const m = openModal({ title: L('Change password', 'Alterar senha'),
+    body: `<div class="field"><label class="lbl">${L('New password', 'Nova senha')}</label><input id="cp1" type="password" autocomplete="new-password"></div>
+      <div class="field"><label class="lbl">${L('Repeat password', 'Repita a senha')}</label><input id="cp2" type="password" autocomplete="new-password"><span class="help">${L('At least 8 characters.', 'Pelo menos 8 caracteres.')}</span></div>`,
+    foot: `<button class="btn ghost" data-close>${L('Cancel', 'Cancelar')}</button><button class="btn" id="cpGo">${L('Save password', 'Salvar senha')}</button>` });
+  m.querySelector('#cpGo').onclick = ev => busy(ev.currentTarget, async () => {
+    const a = m.querySelector('#cp1').value, b = m.querySelector('#cp2').value;
+    if (a.length < 8) return modalMsg(m, L('Use at least 8 characters.', 'Use pelo menos 8 caracteres.'));
+    if (a !== b) return modalMsg(m, L('The two passwords are different.', 'As duas senhas são diferentes.'));
+    const { error } = await sb.auth.updateUser({ password: a }); if (error) return modalMsg(m, error.message);
+    closeModal(); toast(L('Password changed.', 'Senha alterada.'));
+  });
+};
 actions.logout = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
 
 /* ---------------- sign-in screens ---------------- */
@@ -165,7 +179,7 @@ function renderAuth(msg = '', kind = 'err') {
     <button class="btn lg block" id="signin" data-act="${signup ? 'signup' : 'login'}">${signup ? L('Create account', 'Criar conta') : L('Sign in', 'Entrar')}</button>
     <div class="auth-links">
       ${signup ? '' : `<button class="linkbtn" data-act="forgot">${L('Forgot password?', 'Esqueceu a senha?')}</button>`}
-      <button class="linkbtn" data-act="authMode" data-m="${signup ? 'signin' : 'signup'}">${signup ? L('← Back to sign in', '← Voltar para entrar') : L('First time here?', 'Primeiro acesso?')}</button>
+      ${signup ? `<button class="linkbtn" data-act="authMode" data-m="signin">${L('← Back to sign in', '← Voltar para entrar')}</button>` : `<span class="small muted" style="padding:4px 0">${L('No login yet? Ask your manager.', 'Ainda sem acesso? Fale com o seu gestor.')}</span>`}
     </div>
     ${DEMO ? `<div class="msg info" style="margin-top:20px">${L('Demo: use admin@demo.com or employee@demo.com with any password.', 'Demonstração: use admin@demo.com ou employee@demo.com com qualquer senha.')}</div>` : ''}`);
 }
@@ -193,7 +207,8 @@ actions.forgot = async () => {
   const email = document.getElementById('email').value.trim();
   if (!email) return renderAuth(L('Type your work email first, then tap “Forgot password?”.', 'Digite primeiro o seu e-mail e depois toque em “Esqueceu a senha?”.'));
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  renderAuth(error ? error.message : L('We sent you an email with a link to reset your password.', 'Enviamos um e-mail com um link para redefinir a senha.'), error ? 'err' : 'ok');
+  renderAuth(error ? L('We could not send the email. Ask your manager or Training & Development to set a new password for you.', 'Não foi possível enviar o e-mail. Peça ao seu gestor ou ao Training & Development para definir uma nova senha para você.')
+    : L('If this email is registered, you will receive a link to reset your password. If it does not arrive, ask your manager.', 'Se este e-mail estiver cadastrado, você vai receber um link para redefinir a senha. Se não chegar, fale com o seu gestor.'), error ? 'err' : 'ok');
 };
 actions.setPassword = async (d, btn) => {
   const a = document.getElementById('np1').value, b = document.getElementById('np2').value;

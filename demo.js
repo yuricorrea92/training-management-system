@@ -139,6 +139,7 @@ export function createDemoClient() {
   const verWithCourse = id => { const v = D.course_versions.find(x => x.id === id); return v ? { ...v, courses: { ...D.courses.find(c => c.id === v.course_id) } } : null; };
   const pickName = (list, id) => { const x = list.find(y => y.id === id); return x ? { name: x.name } : null; };
   const scoped = table => {
+    if (table === 'answer_keys') return D.answer_options.map(o => ({ option_id: o.id, is_correct: o.is_correct }));
     const me = D.profiles.find(p => p.id === user?.id), staff = me && me.app_role !== 'employee';
     let rows = D[table] || [];
     if (!staff && ['assignments', 'completions', 'notifications', 'training_acknowledgements'].includes(table)) rows = rows.filter(r => (r.user_id || D.completions.find(c => c.id === r.completion_id)?.user_id) === user?.id);
@@ -220,6 +221,7 @@ export function createDemoClient() {
     rpc: async (name, args) => { const f = rpcs[name]; if (!f) return { data: null, error: { message: 'Not available in demo: ' + name } }; return { data: f(args) ?? null, error: null }; },
     functions: { invoke: async (name, { body }) => {
       if (name === 'invite-employee') D.employee_directory.push({ id: uid(), auth_user_id: null, employee_id: 'EMP-' + Date.now().toString().slice(-4), full_name: 'Pending registration', email: body.email, app_role: 'employee', active: true, profile_completed: false, invited_at: iso(Date.now()) });
+      if (name === 'admin-create-login') { const e = D.employee_directory.find(x => x.id === body.employee_id); const id = uid(); D.profiles.push({ id, full_name: e.full_name, email: e.email, app_role: e.app_role, active: true }); e.auth_user_id = id; }
       if (name === 'admin-set-employee-active') { const e = D.employee_directory.find(x => x.id === body.employee_id); e.active = body.active; }
       return { data: { ok: true }, error: null };
     } },

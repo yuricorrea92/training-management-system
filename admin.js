@@ -170,8 +170,8 @@ routes.employees = {
       <div class="actions"><button class="btn ghost" data-act="empExport">⬇ ${L('Export', 'Exportar')}</button><button class="btn ghost" data-act="empImport">⬆ ${L('Import CSV', 'Importar CSV')}</button>
       <button class="btn ghost" data-act="empForm">＋ ${L('Add manually', 'Adicionar manualmente')}</button><button class="btn" data-act="invite">✉ ${L('Invite employee', 'Convidar funcionário')}</button></div></div>
       ${pending.length ? `<div class="card"><div class="card-head"><div><h2>${L('Invitations waiting', 'Convites pendentes')} (${pending.length})</h2><div class="small muted">${L('These people have not finished registering yet.', 'Estas pessoas ainda não terminaram o cadastro.')}</div></div></div>
-        ${pending.map(e => `<div class="list-item"><div class="avatar">✉</div><div class="grow"><b>${E(e.email)}</b><div class="small muted">${e.auth_user_id ? L('Accepted — details pending', 'Aceito — dados pendentes') : L('Invitation sent', 'Convite enviado')}${e.invited_at ? ' · ' + fmt(e.invited_at) : ''}</div></div>
-          ${e.auth_user_id ? '' : `<button class="btn ghost sm" data-act="resendInvite" data-email="${E(e.email)}">${L('Resend', 'Reenviar')}</button><button class="btn danger-ghost sm" data-act="cancelInvite" data-id="${e.id}">${L('Cancel', 'Cancelar')}</button>`}</div>`).join('')}</div>` : ''}
+        ${pending.map(e => `<div class="list-item"><div class="avatar">✉</div><div class="grow"><b>${E(e.email)}</b><div class="small muted">${e.invited_at ? L('Invitation sent', 'Convite enviado') + ' · ' + fmt(e.invited_at) : L('Signed up — details pending', 'Cadastrou-se — dados pendentes')}</div></div>
+          ${e.invited_at ? `<button class="btn ghost sm" data-act="resendInvite" data-email="${E(e.email)}">${L('Resend', 'Reenviar')}</button>` : ''}<button class="btn danger-ghost sm" data-act="cancelInvite" data-id="${e.id}">${L('Remove', 'Remover')}</button></div>`).join('')}</div>` : ''}
       <div class="filters">
         <input type="search" class="search" placeholder="${L('Search name, ID or email', 'Pesquisar nome, ID ou e-mail')}" value="${E(f.eq || '')}" data-input="empF" data-k="eq">
         <select data-input="empF" data-k="ed">${opts(S.d, f.ed, L('All departments', 'Todos os departamentos'))}</select>
@@ -204,7 +204,7 @@ actions.empExport = () => csvDownload([['employee_id', 'full_name', 'email', 'de
 actions.invite = () => {
   const m = openModal({
     title: L('Invite employee', 'Convidar funcionário'),
-    body: `<p class="muted" style="margin-top:0">${L('They receive an email, create a password and fill in their own details.', 'A pessoa recebe um e-mail, cria uma senha e preenche os próprios dados.')}</p>
+    body: `<p class="muted" style="margin-top:0">${L('They receive an email, create a password and fill in their own details.', 'A pessoa recebe um e-mail, cria uma senha e preenche os próprios dados.')}</p><p class="small muted">${L('If the email does not arrive, add the employee manually and use “Create login with password” on their profile.', 'Se o e-mail não chegar, adicione o funcionário manualmente e use “Criar acesso com senha” no perfil dele.')}</p>
       <div class="field"><label class="lbl">${L('Work email', 'E-mail de trabalho')}</label><input id="invEmail" type="email" placeholder="name@company.com"></div>`,
     foot: `<button class="btn ghost" data-close>${L('Cancel', 'Cancelar')}</button><button class="btn" id="invGo">${L('Send invitation', 'Enviar convite')}</button>`,
   });
@@ -217,7 +217,7 @@ actions.invite = () => {
 };
 async function sendInvite(email) {
   const { data, error } = await sb.functions.invoke('invite-employee', { body: { email, redirectTo: location.origin + location.pathname } });
-  return error?.message || data?.error || null;
+  return error ? await fnError(error) : data?.error || null;
 }
 actions.resendInvite = async (d, btn) => busy(btn, async () => { const err = await sendInvite(d.email); toast(err || L('Invitation sent again.', 'Convite reenviado.'), !!err); });
 actions.cancelInvite = async d => {
@@ -323,6 +323,7 @@ routes.employee = {
         <div class="card"><h2>${L('Account', 'Conta')}</h2><div class="actions" style="flex-direction:column;align-items:stretch;margin-top:10px">
           ${admin && e.auth_user_id ? `<button class="btn ghost" data-act="permModal" data-uid="${e.auth_user_id}">🔑 ${L('Permissions', 'Permissões')}</button>` : ''}
           ${admin && e.auth_user_id ? `<button class="btn ghost" data-act="resetPass" data-id="${e.id}">🔒 ${L('Set a new password', 'Definir nova senha')}</button>` : ''}
+          ${manage && !e.auth_user_id ? `<button class="btn" data-act="createLogin" data-id="${e.id}">🔑 ${L('Create login with password', 'Criar acesso com senha')}</button>` : ''}
           ${admin ? `<button class="btn ghost" data-act="allowPhoto" data-id="${e.id}" ${e.photo_change_authorized ? 'disabled' : ''}>📷 ${e.photo_change_authorized ? L('Photo change allowed', 'Troca de foto autorizada') : L('Allow photo change', 'Autorizar troca de foto')}</button>` : ''}
           ${admin && e.photo_url ? `<button class="btn ghost" data-act="removePhoto" data-id="${e.id}">${L('Remove photo', 'Remover foto')}</button>` : ''}
           ${manage ? `<button class="btn ghost" data-act="toggleActive" data-id="${e.id}">${e.active === false ? '▶ ' + L('Reactivate', 'Reativar') : '⏸ ' + L('Deactivate (leaver)', 'Desativar (saída)')}</button>` : ''}
@@ -339,10 +340,23 @@ actions.resetPass = d => {
   m.querySelector('#rpGo').onclick = ev => busy(ev.currentTarget, async () => {
     const p = m.querySelector('#rp').value; if (p.length < 8) return modalMsg(m, L('Use at least 8 characters.', 'Use pelo menos 8 caracteres.'));
     const { data, error } = await sb.functions.invoke('admin-reset-password', { body: { auth_user_id: e.auth_user_id, new_password: p } });
-    if (error || data?.error) return modalMsg(m, data?.error || error.message);
+    if (error || data?.error) return modalMsg(m, data?.error || await fnError(error));
     closeModal(); toast(L('Password changed.', 'Senha alterada.'));
   });
 };
+actions.createLogin = d => {
+  const e = S.e.find(x => x.id === d.id);
+  const m = openModal({ title: L('Create login', 'Criar acesso'), body: `<p style="margin-top:0">${L(`${E(e.full_name)} will sign in with <b>${E(e.email)}</b> and the password you choose. Tell them the password in person.`, `${E(e.full_name)} vai entrar com <b>${E(e.email)}</b> e a senha que você escolher. Informe a senha pessoalmente.`)}</p>
+    <div class="field"><label class="lbl">${L('Password', 'Senha')}</label><input id="clp" type="text" autocomplete="off"><span class="help">${L('At least 8 characters.', 'Pelo menos 8 caracteres.')}</span></div>`,
+    foot: `<button class="btn ghost" data-close>${L('Cancel', 'Cancelar')}</button><button class="btn" id="clGo">${L('Create login', 'Criar acesso')}</button>` });
+  m.querySelector('#clGo').onclick = ev => busy(ev.currentTarget, async () => {
+    const p = m.querySelector('#clp').value; if (p.length < 8) return modalMsg(m, L('Use at least 8 characters.', 'Use pelo menos 8 caracteres.'));
+    const { data, error } = await sb.functions.invoke('admin-create-login', { body: { employee_id: e.id, password: p } });
+    if (error || data?.error) return modalMsg(m, data?.error || await fnError(error));
+    closeModal(); toast(L('Login created.', 'Acesso criado.')); await actions.refresh();
+  });
+};
+export async function fnError(err) { try { const b = await err.context?.json(); return b?.error || err.message; } catch { return err?.message || String(err); } }
 actions.allowPhoto = async d => {
   const e = S.e.find(x => x.id === d.id); const { error } = await sb.from('employee_directory').update({ photo_change_authorized: true }).eq('id', d.id); if (error) throw error;
   await log('authorise_photo_change', 'employee', e.auth_user_id || e.id, { employee: e.full_name }); toast(L('The employee can now change their photo once.', 'O funcionário pode trocar a foto uma vez.')); await actions.refresh();
@@ -356,7 +370,7 @@ actions.toggleActive = async d => {
   const e = S.e.find(x => x.id === d.id), on = e.active === false;
   if (!await confirmBox(on ? L(`Reactivate ${e.full_name}? They can sign in again.`, `Reativar ${e.full_name}? Poderá entrar novamente.`) : L(`Deactivate ${e.full_name}? They will not be able to sign in, but all records are kept.`, `Desativar ${e.full_name}? Não poderá entrar, mas todos os registros ficam guardados.`), { ok: on ? L('Reactivate', 'Reativar') : L('Deactivate', 'Desativar'), danger: !on })) return;
   const { data, error } = await sb.functions.invoke('admin-set-employee-active', { body: { employee_id: e.id, active: on } });
-  if (error || data?.error) throw new Error(data?.error || error.message);
+  if (error || data?.error) throw new Error(data?.error || await fnError(error));
   toast(on ? L('Reactivated.', 'Reativado.') : L('Deactivated.', 'Desativado.')); await actions.refresh();
 };
 actions.deleteEmp = async d => {
