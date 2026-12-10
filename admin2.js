@@ -53,6 +53,7 @@ actions.courseForm = d => {
       ${pt ? `<div class="field"><label class="lbl">${L('Description in Portuguese (optional)', 'Descrição em português (opcional)')}</label><textarea id="cDescPt" style="min-height:70px">${E(c?.description_pt || '')}</textarea></div>` : ''}
       <div class="row2"><div class="field"><label class="lbl">${L('Category', 'Categoria')}</label><input id="cCat" value="${E(c?.category || '')}" placeholder="${L('e.g. Health & Safety', 'ex.: Saúde e Segurança')}"></div>
         <div class="field"><label class="lbl">${L('Duration (minutes)', 'Duração (minutos)')}</label><input id="cMin" type="number" min="1" value="${E(c?.estimated_minutes || '')}"></div></div>
+      ${pt ? `<div class="field"><label class="lbl">${L('Category in Portuguese (optional)', 'Categoria em português (opcional)')}</label><input id="cCatPt" value="${E(c?.category_pt || '')}"></div>` : ''}
       <div class="row2"><div class="field"><label class="lbl">${L('Pass mark (%)', 'Nota mínima (%)')}</label><input id="cPass" type="number" min="0" max="100" value="${v?.passing_score ?? 80}"></div>
         <div class="field"><label class="lbl">${L('Attempts allowed', 'Tentativas permitidas')}</label><input id="cTries" type="number" min="1" value="${v?.max_attempts ?? 3}"></div></div>
       <div class="row2"><div class="field"><label class="lbl">${L('Certificate valid for (days)', 'Certificado válido por (dias)')}</label><input id="cValid" type="number" min="1" value="${v?.validity_days ?? 365}"><span class="help">${L('365 = renew every year', '365 = renovar todo ano')}</span></div>
@@ -64,7 +65,7 @@ actions.courseForm = d => {
   const $ = s => m.querySelector(s);
   $('#cSave').onclick = ev => busy(ev.currentTarget, async () => {
     const payload = { title: $('#cTitle').value.trim(), description: $('#cDesc').value.trim() || null, category: $('#cCat').value.trim() || null, estimated_minutes: Number($('#cMin').value) || null, status: $('#cStatus').value };
-    if (pt) { payload.title_pt = $('#cTitlePt').value.trim() || null; payload.description_pt = $('#cDescPt').value.trim() || null; }
+    if (pt) { payload.title_pt = $('#cTitlePt').value.trim() || null; payload.description_pt = $('#cDescPt').value.trim() || null; payload.category_pt = $('#cCatPt').value.trim() || null; }
     if (!payload.title) return modalMsg(m, L('Give the course a title.', 'Dê um título ao curso.'));
     const ver = { passing_score: Math.min(100, Math.max(0, Number($('#cPass').value) || 80)), validity_days: Number($('#cValid').value) || 365, max_attempts: Number($('#cTries').value) || 3 };
     let cid = c?.id, res;
@@ -220,11 +221,12 @@ actions.moveLesson = async (d, btn) => busy(btn, async () => {
 actions.questionForm = d => {
   const l = B.lessons.find(x => x.id === d.lesson), q = d.q ? (l.questions || []).find(x => x.id === d.q) : null;
   const os = (q?.answer_options || []).slice().sort((a, b) => a.position - b.position);
-  const known = os.some(o => 'is_correct' in o);
-  const row = (i, o) => `<div class="optrow"><input type="radio" name="right" value="${i}" ${known && o?.is_correct ? 'checked' : ''} title="${L('Correct answer', 'Resposta correta')}"><input class="optTxt" value="${E(o?.option_text || '')}" placeholder="${L('Answer', 'Resposta')} ${String.fromCharCode(65 + i)}"></div>`;
+  const known = os.some(o => 'is_correct' in o), pt = hasPt(B.lessons);
+  const row = (i, o) => `<div class="optrow"><input type="radio" name="right" value="${i}" ${known && o?.is_correct ? 'checked' : ''} title="${L('Correct answer', 'Resposta correta')}"><input class="optTxt" value="${E(o?.option_text || '')}" placeholder="${L('Answer', 'Resposta')} ${String.fromCharCode(65 + i)}${pt ? ' (English)' : ''}">${pt ? `<input class="optPt" value="${E(o?.option_text_pt || '')}" placeholder="${L('In Portuguese', 'Em português')}">` : ''}</div>`;
   const m = openModal({
     title: q ? L('Edit question', 'Editar pergunta') : L('New question', 'Nova pergunta'),
-    body: `<div class="field"><label class="lbl">${L('Question', 'Pergunta')}</label><textarea id="qText" style="min-height:70px">${E(q?.prompt || '')}</textarea></div>
+    body: `<div class="field"><label class="lbl">${L('Question', 'Pergunta')}${pt ? ' (English)' : ''}</label><textarea id="qText" style="min-height:70px">${E(q?.prompt || '')}</textarea></div>
+      ${pt ? `<div class="field"><label class="lbl">${L('Question in Portuguese (optional)', 'Pergunta em português (opcional)')}</label><textarea id="qTextPt" style="min-height:60px">${E(q?.prompt_pt || '')}</textarea></div>` : ''}
       <label class="lbl">${L('Answers — tick the correct one', 'Respostas — marque a correta')}</label><div id="qOpts">${[0, 1, 2, 3].map(i => row(i, os[i])).join('')}</div>
       <button class="btn ghost sm" type="button" id="qMore">＋ ${L('Another answer', 'Outra resposta')}</button>
       ${q && !known ? `<div class="msg info">${L('Please tick the correct answer again before saving.', 'Marque novamente a resposta correta antes de salvar.')}</div>` : ''}
@@ -234,10 +236,12 @@ actions.questionForm = d => {
   const $ = s => m.querySelector(s);
   $('#qMore').onclick = () => { const n = m.querySelectorAll('.optrow').length; if (n < 6) $('#qOpts').insertAdjacentHTML('beforeend', row(n)); };
   $('#qSave').onclick = ev => busy(ev.currentTarget, async () => {
-    const rows = [...m.querySelectorAll('.optrow')].map(r => ({ text: r.querySelector('.optTxt').value.trim(), right: r.querySelector('[type=radio]').checked })).filter(x => x.text);
+    const rows = [...m.querySelectorAll('.optrow')].map(r => ({ text: r.querySelector('.optTxt').value.trim(), pt: r.querySelector('.optPt')?.value.trim() || null, right: r.querySelector('[type=radio]').checked })).filter(x => x.text);
     if (!$('#qText').value.trim() || rows.length < 2) return modalMsg(m, L('Write the question and at least two answers.', 'Escreva a pergunta e pelo menos duas respostas.'));
     if (rows.filter(x => x.right).length !== 1) return modalMsg(m, L('Tick the correct answer (the circle next to it).', 'Marque a resposta correta (o círculo ao lado).'));
-    const { error } = await sb.rpc('admin_save_quiz_question', { p_lesson_id: l.id, p_question_id: q?.id || null, p_prompt: $('#qText').value.trim(), p_explanation: $('#qExp').value.trim() || null, p_options: rows.map(x => ({ text: x.text, correct: x.right })) });
+    const args = { p_lesson_id: l.id, p_question_id: q?.id || null, p_prompt: $('#qText').value.trim(), p_explanation: $('#qExp').value.trim() || null, p_options: rows.map(x => (pt ? { text: x.text, text_pt: x.pt, correct: x.right } : { text: x.text, correct: x.right })) };
+    if (pt) args.p_prompt_pt = $('#qTextPt').value.trim() || null;
+    const { error } = await sb.rpc('admin_save_quiz_question', args);
     if (error) return modalMsg(m, error.message);
     closeModal(); toast(L('Question saved.', 'Pergunta salva.')); await loadLessons(B.cid);
   });

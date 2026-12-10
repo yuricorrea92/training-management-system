@@ -30,40 +30,43 @@ function seed() {
   D.employee_directory.push({ id: uid(), auth_user_id: null, employee_id: 'EMP-0200', full_name: 'Pending registration', email: 'new.starter@demo.com', app_role: 'employee', active: true, profile_completed: false, invited_at: iso(now - 2 * day) });
 
   const courseDefs = [
-    ['Manual Handling', 'Lift, carry and move loads safely to avoid injury.', 'Health & Safety', 20, 'published', []],
-    ['Food Safety Level 2', 'Hygiene, contamination and temperature control for food handlers.', 'Food Safety', 45, 'published', [0, 2]],
-    ['Fire Safety Awareness', 'What to do if the alarm sounds, and how to prevent fires.', 'Health & Safety', 15, 'published', []],
-    ['Allergen Awareness', 'The 14 major allergens and how we keep products safe.', 'Food Safety', 25, 'published', [0, 2]],
-    ['COSHH Basics', 'Working safely with cleaning chemicals and hazardous substances.', 'Health & Safety', 20, 'published', [0, 1]],
-    ['Forklift Refresher', 'Pre-use checks and safe driving in the warehouse.', 'Warehouse', 30, 'draft', [1]],
+    [['Manual Handling', 'Movimentação manual de cargas'], ['Lift, carry and move loads safely to avoid injury.', 'Levante, carregue e mova cargas com segurança para evitar lesões.'], ['Health & Safety', 'Saúde e Segurança'], 20, 'published', []],
+    [['Food Safety Level 2', 'Segurança Alimentar Nível 2'], ['Hygiene, contamination and temperature control for food handlers.', 'Higiene, contaminação e controle de temperatura para quem manipula alimentos.'], ['Food Safety', 'Segurança Alimentar'], 45, 'published', [0, 2]],
+    [['Fire Safety Awareness', 'Prevenção de incêndios'], ['What to do if the alarm sounds, and how to prevent fires.', 'O que fazer quando o alarme toca e como evitar incêndios.'], ['Health & Safety', 'Saúde e Segurança'], 15, 'published', []],
+    [['Allergen Awareness', 'Conscientização sobre alergênicos'], ['The 14 major allergens and how we keep products safe.', 'Os 14 principais alergênicos e como mantemos os produtos seguros.'], ['Food Safety', 'Segurança Alimentar'], 25, 'published', [0, 2]],
+    [['COSHH Basics', 'Noções de COSHH (produtos químicos)'], ['Working safely with cleaning chemicals and hazardous substances.', 'Trabalhar com segurança com produtos de limpeza e substâncias perigosas.'], ['Health & Safety', 'Saúde e Segurança'], 20, 'published', [0, 1]],
+    [['Forklift Refresher', 'Reciclagem de empilhadeira'], ['Pre-use checks and safe driving in the warehouse.', 'Verificações antes do uso e condução segura no armazém.'], ['Warehouse', 'Armazém'], 30, 'draft', [1]],
   ];
   D.courses = []; D.course_versions = []; D.course_department_targets = []; D.lessons = []; D.questions = []; D.answer_options = [];
-  courseDefs.forEach(([title, description, category, mins, status, depts]) => {
-    const c = { id: uid(), title, description, category, estimated_minutes: mins, status, current_version: 1, slug: title.toLowerCase().replace(/\W+/g, '-') };
+  courseDefs.forEach(([[title, title_pt], [description, description_pt], [category, category_pt], mins, status, depts]) => {
+    const c = { id: uid(), title, title_pt, description, description_pt, category, category_pt, estimated_minutes: mins, status, current_version: 1, slug: title.toLowerCase().replace(/\W+/g, '-') };
     const v = { id: uid(), course_id: c.id, version: 1, passing_score: 80, validity_days: 365, max_attempts: 3, sequential_required: true, published_at: status === 'published' ? iso(now - 200 * day) : null };
     D.courses.push(c); D.course_versions.push(v);
     depts.forEach(d => D.course_department_targets.push({ course_id: c.id, department_id: dept[d].id }));
-    const L = (lesson_type, t, content, media_url = null) => { const l = { id: uid(), course_version_id: v.id, title: t, lesson_type, content, media_url, required: true, position: D.lessons.filter(x => x.course_version_id === v.id).length + 1 }; D.lessons.push(l); return l; };
-    L('reading', 'Why it matters', title === 'Manual Handling'
-      ? 'Most injuries at work come from lifting and carrying. Back injuries can take months to heal.\n\nBefore you lift anything, stop and think: Do I need to lift it? Can I use a trolley or a pallet truck? Is the load too heavy for one person?'
-      : `This short course explains the key points of ${title.toLowerCase()}. Read each step carefully — there is a quiz at the end.`);
-    if (title === 'Manual Handling') {
-      L('image', 'The safe lifting technique', '1. Plan the lift and clear the route.\n2. Stand close to the load, feet apart.\n3. Bend your knees, keep your back straight.\n4. Get a firm grip, keep the load close to your waist.\n5. Lift smoothly with your legs. Do not twist.', 'storage://training-media/demo/lifting.png');
-    }
-    const quiz = L('quiz', 'Quiz', 'Answer every question. You need 80% to pass.');
-    const qs = title === 'Manual Handling' ? [
-      ['What should you do before lifting a load?', ['Lift it quickly', 'Plan the lift and check the route', 'Ask someone to watch'], 1],
-      ['Where should you keep the load while carrying it?', ['Close to your waist', 'At arm’s length', 'Above your head'], 0],
-      ['Which part of your body should do the work?', ['Your back', 'Your arms only', 'Your legs'], 2],
+    const L = (lesson_type, [t, t_pt], [content, content_pt], media_url = null) => { const l = { id: uid(), course_version_id: v.id, title: t, title_pt: t_pt, lesson_type, content, content_pt, media_url, required: true, position: D.lessons.filter(x => x.course_version_id === v.id).length + 1 }; D.lessons.push(l); return l; };
+    const mh = title === 'Manual Handling';
+    L('reading', ['Why it matters', 'Por que é importante'], mh
+      ? ['Most injuries at work come from lifting and carrying. Back injuries can take months to heal.\n\nBefore you lift anything, stop and think: Do I need to lift it? Can I use a trolley or a pallet truck? Is the load too heavy for one person?',
+         'A maioria das lesões no trabalho vem de levantar e carregar peso. Uma lesão nas costas pode levar meses para sarar.\n\nAntes de levantar qualquer coisa, pare e pense: preciso mesmo levantar? Posso usar um carrinho ou uma paleteira? A carga é pesada demais para uma pessoa só?']
+      : [`This short course explains the key points of ${title.toLowerCase()}. Read each step carefully — there is a quiz at the end.`,
+         `Este curso curto explica os pontos principais de ${title_pt.toLowerCase()}. Leia cada passo com atenção — há um questionário no final.`]);
+    if (mh) L('image', ['The safe lifting technique', 'A técnica segura de levantamento'],
+      ['1. Plan the lift and clear the route.\n2. Stand close to the load, feet apart.\n3. Bend your knees, keep your back straight.\n4. Get a firm grip, keep the load close to your waist.\n5. Lift smoothly with your legs. Do not twist.',
+       '1. Planeje o levantamento e libere o caminho.\n2. Fique perto da carga, com os pés afastados.\n3. Dobre os joelhos e mantenha as costas retas.\n4. Segure firme e mantenha a carga junto à cintura.\n5. Levante devagar, com a força das pernas. Não gire o corpo.'], 'storage://training-media/demo/lifting.png');
+    const quiz = L('quiz', ['Quiz', 'Questionário'], ['Answer every question. You need 80% to pass.', 'Responda a todas as perguntas. É preciso 80% para ser aprovado.']);
+    const qs = mh ? [
+      [['What should you do before lifting a load?', 'O que você deve fazer antes de levantar uma carga?'], [['Lift it quickly', 'Levantar rápido'], ['Plan the lift and check the route', 'Planejar o levantamento e verificar o caminho'], ['Ask someone to watch', 'Pedir para alguém olhar']], 1],
+      [['Where should you keep the load while carrying it?', 'Onde você deve manter a carga enquanto a carrega?'], [['Close to your waist', 'Junto à cintura'], ['At arm’s length', 'Com os braços esticados'], ['Above your head', 'Acima da cabeça']], 0],
+      [['Which part of your body should do the work?', 'Que parte do corpo deve fazer a força?'], [['Your back', 'As costas'], ['Your arms only', 'Só os braços'], ['Your legs', 'As pernas']], 2],
     ] : [
-      ['Who is responsible for safety at work?', ['Only managers', 'Everyone', 'Only the safety team'], 1],
-      ['If you are unsure about a task, you should…', ['Guess', 'Stop and ask your supervisor', 'Ask a visitor'], 1],
+      [['Who is responsible for safety at work?', 'Quem é responsável pela segurança no trabalho?'], [['Only managers', 'Só os gestores'], ['Everyone', 'Todos'], ['Only the safety team', 'Só a equipe de segurança']], 1],
+      [['If you are unsure about a task, you should…', 'Se tiver dúvida sobre uma tarefa, você deve…'], [['Guess', 'Adivinhar'], ['Stop and ask your supervisor', 'Parar e perguntar ao supervisor'], ['Ask a visitor', 'Perguntar a um visitante']], 1],
     ];
-    qs.forEach(([prompt, ans, right], qi) => {
-      const q = { id: uid(), lesson_id: quiz.id, prompt, explanation: null, position: qi + 1 }; D.questions.push(q);
-      ans.forEach((option_text, oi) => D.answer_options.push({ id: uid(), question_id: q.id, option_text, position: oi + 1, is_correct: oi === right }));
+    qs.forEach(([[prompt, prompt_pt], ans, right], qi) => {
+      const q = { id: uid(), lesson_id: quiz.id, prompt, prompt_pt, explanation: null, position: qi + 1 }; D.questions.push(q);
+      ans.forEach(([option_text, option_text_pt], oi) => D.answer_options.push({ id: uid(), question_id: q.id, option_text, option_text_pt, position: oi + 1, is_correct: oi === right }));
     });
-    L('acknowledgement', 'Confirm completion', 'Confirm that you completed this training.');
+    L('acknowledgement', ['Confirm completion', 'Confirmar conclusão'], ['Confirm that you completed this training.', 'Confirme que você concluiu este treinamento.']);
   });
 
   // assignments with a realistic mix of statuses
@@ -202,12 +205,12 @@ export function createDemoClient() {
       a.due_at = p_new_due_at; if (a.status === 'failed') a.status = 'in_progress';
     },
     cancel_employee_invite: ({ p_employee_id }) => { D.employee_directory.find(e => e.id === p_employee_id).invite_cancelled_at = iso(Date.now()); },
-    admin_save_quiz_question: ({ p_lesson_id, p_question_id, p_prompt, p_explanation, p_options }) => {
+    admin_save_quiz_question: function ({ p_lesson_id, p_question_id, p_prompt, p_explanation, p_options }) {
       let q = D.questions.find(x => x.id === p_question_id);
       if (!q) { q = { id: uid(), lesson_id: p_lesson_id, position: D.questions.filter(x => x.lesson_id === p_lesson_id).length + 1 }; D.questions.push(q); }
-      Object.assign(q, { prompt: p_prompt, explanation: p_explanation });
+      Object.assign(q, { prompt: p_prompt, prompt_pt: arguments[0].p_prompt_pt ?? null, explanation: p_explanation });
       D.answer_options = D.answer_options.filter(o => o.question_id !== q.id);
-      p_options.forEach((o, i) => D.answer_options.push({ id: uid(), question_id: q.id, option_text: o.text, is_correct: o.correct, position: i + 1 }));
+      p_options.forEach((o, i) => D.answer_options.push({ id: uid(), question_id: q.id, option_text: o.text, option_text_pt: o.text_pt || null, is_correct: o.correct, position: i + 1 }));
     },
     admin_delete_question: ({ p_question_id }) => { D.questions = D.questions.filter(q => q.id !== p_question_id); },
   };

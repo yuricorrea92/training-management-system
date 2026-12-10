@@ -214,6 +214,8 @@ tr.click:hover td{background:#f8faff}
 .qrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;background:#fbfcfe}
 .optrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .optrow input[type=radio]{width:18px;height:18px;flex:none}
+.optrow .optTxt,.optrow .optPt{flex:1}
+@media(max-width:600px){.optrow{flex-wrap:wrap}.optrow .optPt{flex-basis:calc(100% - 26px);margin-left:26px}}
 
 /* matrix */
 .matrix td,.matrix th{text-align:center;padding:9px 8px}
